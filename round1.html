@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Round 1: Function Call Flow</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0e27;
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        h1 {
+            font-size: 2.5em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        p { color: #a0aec0; margin-bottom: 40px; font-size: 1.2em; }
+        #canvas {
+            width: 100%;
+            max-width: 900px;
+            height: 500px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #1a1f3a 0%, #2d3561 100%);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <h1>Function Call Flow</h1>
+    <p>Watch functions call each other in 3D space</p>
+    <canvas id="canvas"></canvas>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * devicePixelRatio;
+            canvas.height = rect.height * devicePixelRatio;
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+        
+        const functions = [
+            { name: 'main()', x: 0, y: -100, z: 0, color: '#10b981' },
+            { name: 'process()', x: -150, y: 0, z: 50, color: '#3b82f6' },
+            { name: 'validate()', x: 150, y: 0, z: 50, color: '#f59e0b' },
+            { name: 'save()', x: 0, y: 100, z: 100, color: '#ef4444' }
+        ];
+        
+        let rotation = 0;
+        let time = 0;
+        
+        function project(x, y, z) {
+            const w = canvas.width / devicePixelRatio;
+            const h = canvas.height / devicePixelRatio;
+            const cos = Math.cos(rotation);
+            const sin = Math.sin(rotation);
+            const x1 = x * cos - z * sin;
+            const z1 = x * sin + z * cos;
+            const d = 400;
+            const p = d / (d + z1);
+            return { x: w/2 + x1 * p, y: h/2 + y * p, z: z1, s: p };
+        }
+        
+        function draw() {
+            const w = canvas.width / devicePixelRatio;
+            const h = canvas.height / devicePixelRatio;
+            ctx.clearRect(0, 0, w, h);
+            
+            // Draw connections with animation
+            const connections = [[0,1], [0,2], [1,3], [2,3]];
+            connections.forEach(([a, b], i) => {
+                const p1 = project(functions[a].x, functions[a].y, functions[a].z);
+                const p2 = project(functions[b].x, functions[b].y, functions[b].z);
+                
+                if (p1.z > 0 && p2.z > 0) {
+                    const progress = (Math.sin(time * 2 + i) + 1) / 2;
+                    const g = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+                    g.addColorStop(0, `rgba(102,126,234,${0.3 + progress * 0.5})`);
+                    g.addColorStop(1, `rgba(118,75,162,${0.3 + progress * 0.5})`);
+                    ctx.strokeStyle = g;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                }
+            });
+            
+            // Draw function nodes
+            functions.forEach(fn => {
+                const p = project(fn.x, fn.y, fn.z);
+                if (p.z > 0) {
+                    const size = 40 * p.s;
+                    ctx.fillStyle = fn.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'white';
+                    ctx.font = `bold ${14 * p.s}px sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(fn.name, p.x, p.y);
+                }
+            });
+            
+            rotation += 0.005;
+            time += 0.016;
+            requestAnimationFrame(draw);
+        }
+        draw();
+    </script>
+</body>
+</html>
