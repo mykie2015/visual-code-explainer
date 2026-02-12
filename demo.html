@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Code Explainer - 3D Code Structure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #fff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #8892b0;
+            font-size: 1rem;
+        }
+        
+        .canvas-wrapper {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 600px;
+            border-radius: 8px;
+            background: #0a0e27;
+            touch-action: none;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+            color: #8892b0;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            canvas {
+                height: 400px;
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Visual Code Explainer</h1>
+        <p class="subtitle">Interactive 3D code structure visualization</p>
+        
+        <div class="canvas-wrapper">
+            <canvas id="codeCanvas"></canvas>
+        </div>
+        
+        <div class="controls">
+            <p>👆 Touch or drag to rotate • Pinch to zoom</p>
+        </div>
+    </div>
+
+    <script>
+        // 3D Code Visualization Engine
+        // Pure Canvas API - no external dependencies
+        
+        const canvas = document.getElementById('codeCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set canvas resolution
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // 3D projection math
+        const camera = {
+            x: 0,
+            y: 0,
+            z: -500,
+            rotX: 0.3,
+            rotY: 0.4,
+            zoom: 1
+        };
+        
+        // Sample code structure (tree of nodes)
+        const codeStructure = [
+            { name: 'main()', x: 0, y: 0, z: 0, color: '#667eea', children: [1, 2, 3] },
+            { name: 'init()', x: -200, y: 100, z: 50, color: '#764ba2', children: [4] },
+            { name: 'process()', x: 0, y: 100, z: 50, color: '#f093fb', children: [5, 6] },
+            { name: 'render()', x: 200, y: 100, z: 50, color: '#4facfe', children: [] },
+            { name: 'loadData()', x: -200, y: 200, z: 100, color: '#43e97b', children: [] },
+            { name: 'transform()', x: -100, y: 200, z: 100, color: '#38f9d7', children: [] },
+            { name: 'validate()', x: 100, y: 200, z: 100, color: '#fa709a', children: [] }
+        ];
+        
+        // 3D to 2D projection
+        function project3D(x, y, z) {
+            // Apply rotation
+            const cosX = Math.cos(camera.rotX);
+            const sinX = Math.sin(camera.rotX);
+            const cosY = Math.cos(camera.rotY);
+            const sinY = Math.sin(camera.rotY);
+            
+            // Rotate around Y axis
+            let x1 = x * cosY - z * sinY;
+            let z1 = x * sinY + z * cosY;
+            
+            // Rotate around X axis
+            let y1 = y * cosX - z1 * sinX;
+            let z2 = y * sinX + z1 * cosX;
+            
+            // Apply zoom and perspective
+            const scale = (400 * camera.zoom) / (400 + z2 - camera.z);
+            
+            return {
+                x: x1 * scale + canvas.width / (2 * window.devicePixelRatio),
+                y: y1 * scale + canvas.height / (2 * window.devicePixelRatio),
+                scale: scale,
+                depth: z2
+            };
+        }
+        
+        // Draw a node
+        function drawNode(node, projected) {
+            const size = 60 * projected.scale;
+            
+            // Draw node circle
+            ctx.fillStyle = node.color;
+            ctx.beginPath();
+            ctx.arc(projected.x, projected.y, size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Draw node border
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw node label
+            ctx.fillStyle = '#fff';
+            ctx.font = `${12 * projected.scale}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(node.name, projected.x, projected.y);
+        }
+        
+        // Draw connection between nodes
+        function drawConnection(from, to) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.stroke();
+        }
+        
+        // Render frame
+        function render() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Project all nodes
+            const projected = codeStructure.map(node => ({
+                node,
+                proj: project3D(node.x, node.y, node.z)
+            }));
+            
+            // Sort by depth (back to front)
+            projected.sort((a, b) => a.proj.depth - b.proj.depth);
+            
+            // Draw connections first
+            codeStructure.forEach((node, i) => {
+                const fromProj = projected.find(p => p.node === node).proj;
+                node.children.forEach(childIdx => {
+                    const toProj = projected.find(p => p.node === codeStructure[childIdx]).proj;
+                    drawConnection(fromProj, toProj);
+                });
+            });
+            
+            // Draw nodes
+            projected.forEach(({ node, proj }) => {
+                drawNode(node, proj);
+            });
+            
+            requestAnimationFrame(render);
+        }
+        
+        // Touch and mouse interaction
+        let isDragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        let lastDistance = 0;
+        
+        function handleStart(e) {
+            isDragging = true;
+            
+            if (e.touches && e.touches.length === 2) {
+                // Pinch zoom
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                lastDistance = Math.sqrt(dx * dx + dy * dy);
+            } else {
+                const touch = e.touches ? e.touches[0] : e;
+                lastX = touch.clientX;
+                lastY = touch.clientY;
+            }
+        }
+        
+        function handleMove(e) {
+            if (!isDragging) return;
+            e.preventDefault();
+            
+            if (e.touches && e.touches.length === 2) {
+                // Pinch zoom
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (lastDistance > 0) {
+                    const delta = distance - lastDistance;
+                    camera.zoom *= 1 + delta * 0.01;
+                    camera.zoom = Math.max(0.5, Math.min(3, camera.zoom));
+                }
+                
+                lastDistance = distance;
+            } else {
+                // Rotate
+                const touch = e.touches ? e.touches[0] : e;
+                const deltaX = touch.clientX - lastX;
+                const deltaY = touch.clientY - lastY;
+                
+                camera.rotY += deltaX * 0.01;
+                camera.rotX += deltaY * 0.01;
+                
+                lastX = touch.clientX;
+                lastY = touch.clientY;
+            }
+        }
+        
+        function handleEnd() {
+            isDragging = false;
+            lastDistance = 0;
+        }
+        
+        // Touch events
+        canvas.addEventListener('touchstart', handleStart, { passive: false });
+        canvas.addEventListener('touchmove', handleMove, { passive: false });
+        canvas.addEventListener('touchend', handleEnd);
+        
+        // Mouse events
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        canvas.addEventListener('mouseup', handleEnd);
+        canvas.addEventListener('mouseleave', handleEnd);
+        
+        // Mouse wheel zoom
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camera.zoom *= 1 - e.deltaY * 0.001;
+            camera.zoom = Math.max(0.5, Math.min(3, camera.zoom));
+        }, { passive: false });
+        
+        // Start animation
+        render();
+    </script>
+</body>
+</html>
